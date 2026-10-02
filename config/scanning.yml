@@ -1,0 +1,72 @@
+# Tarama politikaları ve zamanlama. Teknik spec §6, §8, §10, §12.
+version: 1
+
+politeness:
+  per_site_concurrency: 1
+  per_site_delay_ms: 1000        # robots.txt Crawl-delay varsa o kazanır
+  global_site_concurrency: 3
+  request_timeout_s: 20
+  max_pages_per_scan: 200
+  max_depth: 3
+  backoff_statuses: [429, 503]
+  backoff_attempts: 3
+
+# Dış link kontrolü kendi bütçesinde çalışır, sayfa limitine dahil değil. Karar: K-05.
+external_links:
+  enabled: true
+  max_checks_per_scan: 150
+  per_host_delay_ms: 2000
+  max_per_host: 5
+  timeout_s: 10
+  method: HEAD                   # 405 dönerse GET ile tekrar denenir
+
+# fp_risk değerine göre retry. Aralıklar uzun, çünkü 30 saniyelik retry gece yükü
+# kaynaklı timeout'u elemiyor, aynı anı tekrar ölçüyor (spec §8).
+retry:
+  high:
+    attempts: 3
+    delays_s: [7200, 21600]
+  medium:
+    attempts: 2
+    delays_s: [1800]
+  low:
+    attempts: 1
+    delays_s: []
+
+buckets:
+  now_capacity: 8                # kritikler bu kapasiteden önce yerleşir
+  # Ağırlığı düşük maddelerin next kovasında çürümesini engeller: her hafta beklemenin
+  # sıralama puanına eklenir. Karar: K-03.
+  aging_weight_per_week: 6
+  aging_cap: 40
+  stale_now_warning_weeks: 3
+
+findings:
+  expire_after_days: 90
+  reopen_on_reappear: true
+  # Bulgu taramada kaybolduysa ve ajans kapattım demediyse: resolved_unclaimed.
+  # Ajans sahiplenirse verified_closed olur ve rapora girer. Karar: K-01.
+  unclaimed_resolution_enabled: true
+  unclaimed_claim_window_days: 45
+
+schedule:
+  weekly_scan:
+    # Siteler hafta içine dağıtılır. 750 site tek gecede bitmiyor (progress.md risk R-02).
+    spread_weekdays: [1, 2, 3, 4, 5]   # pazartesi..cuma
+    hour: 3
+    jitter_minutes: 90
+  ssl_check: "0 6 * * *"
+  reachability_check: "*/30 * * * *"
+  verification_queue: "*/15 * * * *"
+  report_draft_hour: 9
+  report_send: "0 * * * *"
+  reminder_hour: 10
+
+report:
+  # Fatura gününe göre ofsetler, takvim aritmetiğiyle hesaplanır (ay sınırı, K-02).
+  reminder_offset_days: -8
+  draft_offset_days: -6
+  send_offset_days: -3
+  window_hours_default: 72
+  max_ongoing_items: 3
+  max_ongoing_consecutive_reports: 2

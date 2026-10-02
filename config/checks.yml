@@ -1,0 +1,370 @@
+# Kontrol katalogu. Yeni kontrol eklemek = buraya bir satır + bir detector fonksiyonu.
+# Kod bu dosyayı okur, kontrol listesi koda gömülmez (teknik spec §16).
+#
+# Alanlar:
+#   severity       critical | medium | low      panelde ciddiyet, kova atamasının girdisi
+#   fp_risk        high | medium | low          retry politikasını seçer (config/scanning.yml)
+#   confirm_scans  1..n                         kaç ardışık taramada görülmeden open olmaz
+#   target_type    site | url | asset | group   dedup_key'in hedef kısmı nasıl üretilir
+#   weight         0..100                       now kovası sıralaması (yüksek olan öne geçer)
+#   module         core | wordpress | kvkk      hangi modüle ait
+#   mode           finding | info | check_only  çıktının nereye gittiği
+#   notify         immediate | none             kritiklerde anında bildirim
+#
+# mode değerleri:
+#   finding     panele bulgu düşer, kapanışı doğrulanır, rapora iyileştirme olarak girebilir
+#   info        panelde ayrı sekmede bilgilendirme, ajansın kontrolünde olmayan şeyler
+#   check_only  sadece check_runs kaydı, panele bulgu düşmez (raporda "kontrol yapıldı" satırı)
+
+version: 1
+
+checks:
+  # --- Kritik: üretildiği anda panele düşer, kuyruğa girmez (spec §2.6) ---
+
+  reachability:
+    severity: critical
+    fp_risk: high
+    confirm_scans: 2        # onay 30 dakikalık erişim kontrolünden gelir, haftalık taramadan değil
+    target_type: site
+    weight: 100
+    module: core
+    mode: finding
+    notify: immediate
+
+  ssl_expiry:
+    severity: critical
+    fp_risk: low
+    confirm_scans: 1        # sertifika verisi deterministik, asla pending olmaz (spec §8)
+    target_type: site
+    weight: 98
+    module: core
+    mode: finding
+    notify: immediate
+
+  ssl_chain:
+    severity: critical
+    fp_risk: low
+    confirm_scans: 1
+    target_type: site
+    weight: 97
+    module: core
+    mode: finding
+    notify: immediate
+
+  accidental_noindex:
+    severity: critical
+    fp_risk: low
+    confirm_scans: 1
+    target_type: site
+    weight: 99
+    module: core
+    mode: finding
+    notify: immediate
+
+  nav_404:
+    severity: critical
+    fp_risk: medium
+    confirm_scans: 2
+    target_type: url
+    weight: 90
+    module: core
+    mode: finding
+    notify: immediate
+
+  # --- Orta: haftalık tura girer ---
+
+  form_action_broken:
+    severity: medium
+    fp_risk: low
+    confirm_scans: 1
+    target_type: url
+    weight: 85
+    module: core
+    mode: finding
+    notify: none
+
+  redirect_loop:
+    severity: medium
+    fp_risk: low
+    confirm_scans: 1
+    target_type: url
+    weight: 82
+    module: core
+    mode: finding
+    notify: none
+
+  mixed_content:
+    severity: medium
+    fp_risk: low
+    confirm_scans: 1
+    target_type: url
+    weight: 75
+    module: core
+    mode: finding
+    notify: none
+
+  broken_internal_link:
+    severity: medium
+    fp_risk: low
+    confirm_scans: 1
+    target_type: url
+    weight: 70
+    module: core
+    mode: finding
+    notify: none
+
+  missing_title:
+    severity: medium
+    fp_risk: low
+    confirm_scans: 1
+    target_type: url
+    weight: 60
+    module: core
+    mode: finding
+    notify: none
+
+  slow_ttfb:
+    severity: medium
+    fp_risk: high
+    confirm_scans: 2
+    target_type: url
+    weight: 55
+    module: core
+    mode: finding
+    notify: none
+
+  canonical_problem:
+    severity: medium
+    fp_risk: low
+    confirm_scans: 1
+    target_type: url
+    weight: 50
+    module: core
+    mode: finding
+    notify: none
+
+  missing_meta_desc:
+    severity: medium
+    fp_risk: low
+    confirm_scans: 1
+    target_type: url
+    weight: 45
+    module: core
+    mode: finding
+    notify: none
+
+  redirect_chain:
+    severity: medium
+    fp_risk: low
+    confirm_scans: 1
+    target_type: url
+    weight: 40
+    module: core
+    mode: finding
+    notify: none
+
+  sitemap_missing:
+    severity: medium
+    fp_risk: low
+    confirm_scans: 1
+    target_type: site
+    weight: 38
+    module: core
+    mode: finding
+    notify: none
+
+  h1_problem:
+    severity: medium
+    fp_risk: low
+    confirm_scans: 1
+    target_type: url
+    weight: 35
+    module: core
+    mode: finding
+    notify: none
+
+  security_headers:
+    severity: medium
+    fp_risk: low
+    confirm_scans: 1
+    target_type: site
+    weight: 30
+    module: core
+    mode: finding
+    notify: none
+
+  # Spec'teki heavy_page daraltıldı. Sayfa toplam ağırlığı için statik dosyaları çekmek
+  # gerekiyor, keşif kuralları bunları atlıyor ve politeness sınırı buna izin vermiyor.
+  # Kalan kapsam: HTML'den çıkarılan görsellere HEAD isteği, tek görsel 1MB üstü.
+  # Karar: progress.md karar günlüğü, K-04.
+  heavy_image:
+    severity: medium
+    fp_risk: low
+    confirm_scans: 1
+    target_type: asset
+    weight: 28
+    module: core
+    mode: finding
+    notify: none
+
+  # Ajansın kontrolünde değil, yanlış pozitif riski yüksek (bot engelleyen hedefler).
+  # Panelde ayrı sekme, raporda bilgilendirme. Karar: K-05.
+  broken_external_link:
+    severity: medium
+    fp_risk: high
+    confirm_scans: 2
+    target_type: url
+    weight: 20
+    module: core
+    mode: info
+    notify: none
+
+  # --- Düşük: arşiv kovası ---
+
+  duplicate_title:
+    severity: low
+    fp_risk: low
+    confirm_scans: 1
+    target_type: group
+    weight: 25
+    module: core
+    mode: finding
+    notify: none
+
+  missing_alt:
+    severity: low
+    fp_risk: low
+    confirm_scans: 1
+    target_type: url
+    weight: 20
+    module: core
+    mode: finding
+    notify: none
+
+  duplicate_meta_desc:
+    severity: low
+    fp_risk: low
+    confirm_scans: 1
+    target_type: group
+    weight: 15
+    module: core
+    mode: finding
+    notify: none
+
+  missing_lang:
+    severity: low
+    fp_risk: low
+    confirm_scans: 1
+    target_type: url
+    weight: 10
+    module: core
+    mode: finding
+    notify: none
+
+  missing_favicon:
+    severity: low
+    fp_risk: low
+    confirm_scans: 1
+    target_type: site
+    weight: 8
+    module: core
+    mode: finding
+    notify: none
+
+  # --- WordPress modülü: platform = wordpress olan sitelerde çalışır ---
+
+  wp_users_endpoint:
+    severity: medium
+    fp_risk: low
+    confirm_scans: 1
+    target_type: site
+    weight: 65
+    module: wordpress
+    mode: finding
+    notify: none
+
+  wp_debug_output:
+    severity: medium
+    fp_risk: medium
+    confirm_scans: 2        # gövde deseniyle tespit, tek taramada kesinleşmez
+    target_type: url
+    weight: 72
+    module: wordpress
+    mode: finding
+    notify: none
+
+  wp_readme_exposed:
+    severity: medium
+    fp_risk: low
+    confirm_scans: 1
+    target_type: site
+    weight: 60
+    module: wordpress
+    mode: finding
+    notify: none
+
+  wp_xmlrpc_open:
+    severity: medium
+    fp_risk: low
+    confirm_scans: 1
+    target_type: site
+    weight: 48
+    module: wordpress
+    mode: finding
+    notify: none
+
+  wp_version_leak:
+    severity: low
+    fp_risk: low
+    confirm_scans: 1
+    target_type: site
+    weight: 18
+    module: wordpress
+    mode: finding
+    notify: none
+
+  # --- KVKK modülü ---
+  # Hepsi check_only. Çerez banner'ları ve rıza metinleri büyük oranda JavaScript ile
+  # basılıyor, selectolax JS çalıştırmıyor. Bulgu olarak panele düşürmek "yanlış pozitif
+  # panele düşmez" kuralını ihlal eder. Raporun değeri "KVKK uyum kontrolü yapıldı"
+  # satırında, o satır check_runs kaydından geliyor. Karar: K-06.
+
+  cookie_notice_missing:
+    severity: medium
+    fp_risk: high
+    confirm_scans: 2
+    target_type: site
+    weight: 0
+    module: kvkk
+    mode: check_only
+    notify: none
+
+  privacy_policy_missing:
+    severity: medium
+    fp_risk: high
+    confirm_scans: 2
+    target_type: site
+    weight: 0
+    module: kvkk
+    mode: check_only
+    notify: none
+
+  form_consent_missing:
+    severity: medium
+    fp_risk: high
+    confirm_scans: 2
+    target_type: url
+    weight: 0
+    module: kvkk
+    mode: check_only
+    notify: none
+
+  contact_info_missing:
+    severity: low
+    fp_risk: medium
+    confirm_scans: 2
+    target_type: site
+    weight: 0
+    module: kvkk
+    mode: check_only
+    notify: none
