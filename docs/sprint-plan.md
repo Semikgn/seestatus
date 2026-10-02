@@ -11,17 +11,19 @@ Sprint boyu iki hafta, haftada 15 saat, sprint başına 30 saat. Her sprintin bi
 | Sprint | Kapsam | Saat | Tarih (plan) | Spec fazı |
 |---|---|---|---|---|
 | S0 | İskelet ve konfigürasyon | 6 | 2 Ekim 2026 | hazırlık |
-| S1 | Veri modeli ve tarama çekirdeği | 30 | 5-18 Ekim | Faz 1 |
-| S2 | Detector arayüzü ve kontroller | 30 | 19 Ekim - 1 Kasım | Faz 1 |
+| S1 | Veri modeli ve tarama çekirdeği | 32 | 5-18 Ekim | Faz 1 |
+| S2 | Detector arayüzü ve kontroller | 32 | 19 Ekim - 1 Kasım | Faz 1 |
 | S3 | Bulgu yaşam döngüsü | 30 | 2-15 Kasım | Faz 1 |
 | S4 | API ve kiracı izolasyonu | 28 | 16-29 Kasım | Faz 2 |
 | S5 | Panel | 30 | 30 Kasım - 13 Aralık | Faz 2 |
 | S6 | Doğrulama ve atıf | 26 | 14-27 Aralık | Faz 2 |
-| S7 | Rapor üretimi | 30 | 28 Aralık - 10 Ocak 2027 | Faz 3 |
-| S8 | Mail ve aylık döngü | 28 | 11-24 Ocak 2027 | Faz 3 |
-| S9 | Modüller ve olgunlaşma | 30 | 25 Ocak - 7 Şubat 2027 | Faz 4 |
+| S7 | Rapor üretimi | 32 | 28 Aralık - 10 Ocak 2027 | Faz 3 |
+| S8 | Mail, altyapı ve aylık döngü | 36 | 11-31 Ocak 2027 (2,5 hafta) | Faz 3 |
+| S9 | Modüller ve olgunlaşma | 33 | 1-14 Şubat 2027 | Faz 4 |
 
-Toplam 268 saat, yaklaşık 18 hafta. Ürünün satılabilir hale geldiği nokta S8 sonu, yani planda 24 Ocak 2027. Tarihler tahmin, `progress.md` gerçeği tutuyor.
+Toplam 285 saat, yaklaşık 19 hafta. Ürünün satılabilir hale geldiği nokta S8 sonu, yani planda 31 Ocak 2027. Tarihler tahmin, `progress.md` gerçeği tutuyor.
+
+Dört sprint 30 saatlik bütçenin üstünde, sebebi altyapı işlerinin plana sonradan girmesi (karar K-13). S8 en çok taşan sprint, o yüzden iki buçuk hafta olarak yazıldı. Daha fazla kısmak gerekirse ilk aday S8-7 taslak düzenleme, ikincisi S9-6 rapor arşivi. Bu karar ilgili sprint başlarken verilir, şimdi değil.
 
 Teknik spec'in dört fazı bu sprintlere şöyle oturuyor: Faz 1 tarama çekirdeği (S1-S3), Faz 2 panel ve doğrulama (S4-S6), Faz 3 rapor hattı (S7-S8), Faz 4 modüller (S9).
 
@@ -60,6 +62,7 @@ Teknik spec'in dört fazı bu sprintlere şöyle oturuyor: Faz 1 tarama çekirde
 | S1-7 Tarama orkestrasyonu: `scans` kaydı, `partial` ve `failed` durumları, sayfa kaydetme | 4 |
 | S1-8 arq worker ve ilk görev: `scan_site(site_id, kind)` | 2 |
 | S1-9 Testler: keşif fixture'ları, normalizasyon, politeness zamanlaması | 2 |
+| S1-10 `pages` saklama politikası: ham kayıt 8 hafta, URL bazında özet tablo (K-14) | 2 |
 
 **Bitiş kriteri:** Gerçek bir WordPress sitesi `weekly` taramada 200 sayfa sınırına uyarak taranıyor, `pages` tablosu doluyor, ikinci tarama birinciyi bozmuyor. Baseline taraması bulgu üretmiyor (spec §2.4).
 
@@ -79,11 +82,14 @@ Teknik spec'in dört fazı bu sprintlere şöyle oturuyor: Faz 1 tarama çekirde
 | S2-4 Orta kontroller, HTML tarafı: `missing_title`, `missing_meta_desc`, `h1_problem`, `canonical_problem`, `mixed_content`, `form_action_broken` | 5 |
 | S2-5 Orta kontroller, ağ tarafı: `broken_internal_link`, `redirect_chain`, `redirect_loop`, `slow_ttfb`, `security_headers`, `sitemap_missing` | 5 |
 | S2-6 `heavy_image`: HTML'den görsel listesi, HEAD ile boyut (K-04) | 2 |
-| S2-7 Dış link kontrolü ayrı bütçeyle, host başına sınır (K-05) | 3 |
+| S2-7 Sunucu kiralanıyor, çıkış IP'sinden 20-30 gerçek siteye tarama testi, geçiş oranı ölçülüyor (R-07) | 3 |
 | S2-8 `check_runs` üretimi: bulgu çıkmasa da her kontrol satır yazar | 2 |
 | S2-9 Fixture tabanlı unit testler, her detector için en az bir pass ve bir fail | 2 |
+| S2-10 WAF challenge yanıtı `reachability` bulgusundan ayrı sınıflandırılıyor (K-15) | 2 |
 
-**Bitiş kriteri:** Sabit HTML fixture'ları ile her detector doğru sonucu dönüyor. Temiz bir sitede 20'den fazla `check_runs` satırı çıkıyor (spec §7).
+**Bitiş kriteri:** Sabit HTML fixture'ları ile her detector doğru sonucu dönüyor. Temiz bir sitede 20'den fazla `check_runs` satırı çıkıyor (spec §7). Sunucunun çıkış IP'sinden gerçek sitelere yapılan taramanın geçiş oranı ölçülmüş ve yazılmış oluyor.
+
+**Dikkat:** S2-7 bu sprintin en önemli işi, kontrollerden bile önemli. Veri merkezi IP'sinden gelen istekler WAF tarafından engellenirse ürünün tarama modeli değişir. Bu bilgiyi dördüncü ayda değil ikinci sprintte almak istiyoruz. Spec'teki dış link kontrolü bu yüzden S9'a kaydı, yerine bu iş geldi.
 
 ---
 
@@ -179,6 +185,7 @@ Panel teknolojisi S5 başlamadan kararlaştırılacak (bkz. `progress.md` açık
 | S7-7 Durum ikonları: renkten bağımsız okunuyor | 2 |
 | S7-8 Taslak dondurma: `reports.payload`, gönderimde canlı veriye bakılmıyor | 2 |
 | S7-9 Testler: rapor izolasyonu (`open` bulgu PDF'e girmiyor), white-label string araması, kontrast | 2 |
+| S7-10 Dockerfile ve WeasyPrint sistem bağımlılıkları (libpango, libcairo, libgdk-pixbuf) | 2 |
 
 **Bitiş kriteri:** Spec §18'in rapor izolasyonu, kontrast, dondurma ve white-label testleri geçiyor. Üretilen PDF'in metninde "SeeStatus" geçmiyor.
 
@@ -186,7 +193,7 @@ Panel teknolojisi S5 başlamadan kararlaştırılacak (bkz. `progress.md` açık
 
 ---
 
-## S8 — Mail ve aylık döngü
+## S8 — Mail, altyapı ve aylık döngü
 
 **Hedef:** Bir ajansın 10 sitesi için aylık döngü baştan sona kendiliğinden tamamlanıyor. Faz 3'ün bitişi, ürünün satılabilir hale geldiği nokta.
 
@@ -200,8 +207,13 @@ Panel teknolojisi S5 başlamadan kararlaştırılacak (bkz. `progress.md` açık
 | S8-6 Haftalık taramanın hafta içine dağıtılması (R-02) | 3 |
 | S8-7 Taslak düzenleme: madde metni değiştirme, madde çıkarma, `payload` güncelleme | 3 |
 | S8-8 Uçtan uca döngü testi: 10 site, bir ay, hatasız | 2 |
+| S8-9 Yedekleme: gece `pg_dump` R2'ye, 30 gün saklama, geri yükleme bir kez deneniyor | 3 |
+| S8-10 İzleme: Sentry, cron'lar için Healthchecks.io ping'leri | 2 |
+| S8-11 Dağıtım akışı: GitHub Actions, GHCR, sunucuda compose güncelleme, `alembic upgrade head` | 3 |
 
-**Bitiş kriteri:** 10 site bir aylık döngüyü hatasız tamamlıyor. Rapor fatura gününden 3 gün önce, ajans hiç dokunmasa bile gidiyor.
+**Bitiş kriteri:** 10 site bir aylık döngüyü hatasız tamamlıyor. Rapor fatura gününden 3 gün önce, ajans hiç dokunmasa bile gidiyor. Gece yedeği alınıyor, bir kez geri yüklenmiş oluyor, cron'lardan biri çalışmazsa haber geliyor.
+
+**Not:** Mail gönderimi transactional bir sağlayıcıdan yapılıyor (K-16). SES'in üretim erişimi başvuru gerektiriyor ve onay bir iki gün sürüyor, o yüzden başvuru S7 sırasında yapılacak. Denenmemiş yedek yedek sayılmıyor, S8-9 geri yükleme denemesini içeriyor.
 
 ---
 
@@ -218,6 +230,7 @@ Panel teknolojisi S5 başlamadan kararlaştırılacak (bkz. `progress.md` açık
 | S9-5 Site bazlı konfigürasyon: kontrol kapatma, özel crawl-delay, hariç tutulan yollar | 5 |
 | S9-6 Rapor arşivi ve geçmiş raporların indirilmesi | 3 |
 | S9-7 KVKK ve WordPress desenleri için fixture testleri | 2 |
+| S9-8 Dış link kontrolü, ayrı istek bütçesiyle, `info` modunda (K-05, S2'den taşındı) | 3 |
 
 **Bitiş kriteri:** WordPress sitelerinde modül kontrolleri çalışıyor, raporda "KVKK uyum kontrolü yapıldı" satırı görünüyor, doluluk skoru panelde.
 
