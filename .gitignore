@@ -25,3 +25,8 @@ reports_out/
 .idea/
 Thumbs.db
 desktop.ini
+
+# Prototip: tarama verisi (SQLite) ve ciktilar
+data/
+dist/
+build/

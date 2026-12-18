@@ -1,3 +1,3 @@
-"""SeeStatus: white-label site bakim ve raporlama servisi."""
+"""See Status prototipi."""
 
 __version__ = "0.1.0"

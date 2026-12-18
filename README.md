@@ -1,71 +1,54 @@
-# SeeStatus
+# See Status (prototip)
 
-Butik web ajanslarına satılan, white-label site bakım ve raporlama servisi. Ajansın müşteri sitelerini periyodik tarar, bulguları ajansın paneline iş listesi olarak düşürür, ajans işi yapınca doğrular ve doğrulanmış kapanışlardan ajansın markasıyla aylık PDF rapor üretip site sahibine gönderir.
-
-Durum: geliştirme başlamadı, iskelet kuruldu.
-
-## Dokümanlar
+Web ajansları için haftalık site raporu fikrinin yapılabilirlik ve fayda testi.
+Prod sürümü değil: panel, auth, Postgres, kuyruk, mail ve PDF prototip bitene kadar kapsam dışı.
 
 | Dosya | İçerik |
 |---|---|
-| [docs/urun-dokumani.md](docs/urun-dokumani.md) | İş modeli, aktörler, değişmez kurallar, marka, reddedilen fikirler |
-| [docs/teknik-spec.md](docs/teknik-spec.md) | Veri modeli, tarama motoru, kontrol katalogu, rapor hattı, test kriterleri |
-| [docs/sprint-plan.md](docs/sprint-plan.md) | Spec'in sprintlere bölünmüş hali, bitiş kriterleri, saat tahminleri |
-| [progress.md](progress.md) | Canlı ilerleme takibi, karar günlüğü, açık kararlar |
-
-Spec ile sprint planı çeliştiğinde spec kazanır. Spec'te düzeltilmesi gereken bir şey bulunduğunda `progress.md` içindeki karar günlüğüne yazılır ve spec güncellenir.
-
-## Teknoloji
-
-Python 3.12, `httpx`, `selectolax`, `arq` + Redis, PostgreSQL 16, SQLAlchemy 2.x async, Alembic, FastAPI, Jinja2, WeasyPrint.
-
-JS render, Lighthouse skorları ve Core Web Vitals bu yığında yapılamaz. Bu kontroller kataloga eklenmez.
+| [sprint.md](sprint.md) | **Aktif plan ve ilerleme.** Her push'tan önce güncellenir |
+| [progress.md](progress.md) | Karar günlüğü (K-xx), açık kararlar, riskler |
+| [docs/See Status.md](docs/See%20Status.md) | En güncel ürün dökümanı |
+| [docs/urun-dokumani.md](docs/urun-dokumani.md) | İş modeli, aktörler, değişmez kurallar |
+| [docs/teknik-spec.md](docs/teknik-spec.md) | Veri modeli, tarama motoru, kontrol katalogu |
+| [docs/sprint-plan.md](docs/sprint-plan.md) | Prod planı (S0-S9), prototip "devam" çıkarsa |
+| [config/checks.yml](config/checks.yml) | Kontrol katalogu, koda gömülmez |
 
 ## Kurulum
 
-```bash
-# Veritabanı ve kuyruk
-docker compose up -d
-
-# Python ortamı
-python -m venv .venv
-.venv\Scripts\activate          # Windows
-source .venv/bin/activate        # macOS, Linux
-pip install -e ".[dev]"
-
-# Ortam değişkenleri
-cp .env.example .env
-
-# Testler
-pytest
-ruff check .
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install -e ".[dev]"
 ```
 
-WeasyPrint Windows'ta GTK kütüphanelerine ihtiyaç duyuyor. Rapor üretimi (Sprint 7) konteyner içinde çalıştırılacak, yerel kuruluma bağlanmayacak.
+## Kullanım
 
-## Klasör yapısı
+```powershell
+# Tek site
+.venv\Scripts\seestatus scan ornek-site.com.tr
 
-```
-config/           kontrol katalogu ve tarama politikaları (koda gömülmez)
-docs/             ürün ve teknik dokümanlar, sprint planı
-src/seestatus/
-  api/            FastAPI uygulaması ve router'lar
-  detectors/      kontrol başına bir detector
-  models/         SQLAlchemy modelleri
-  reports/        Jinja şablonları, PDF üretimi, kontrast
-  scanner/        keşif, fetch, politeness, tarama orkestrasyonu
-  worker/         arq görevleri ve cron tanımları
-tests/
+# Dosyadaki tüm siteler (her satırda bir site, # yorum)
+.venv\Scripts\seestatus batch examples\sites.txt
+
+# Son taramalar
+.venv\Scripts\seestatus scans
 ```
 
-## Değişmez kurallar
+Seçenekler: `--max-pages 200`, `--delay-ms 1000`, `--db data\seestatus.db`.
 
-Kod bu yedi kuralı ihlal edemez. Her biri için test var (bkz. teknik spec §18).
+Sonuçlar `data/seestatus.db` (SQLite) içine yazılır. Klasör git'e girmez.
+Şema değişirse dosyayı silip yeniden oluşturmak yeterli; prototipte migration yok.
 
-1. Açık bulgu PDF rapora giremez.
-2. Ajans beyanı tek başına kapanış değildir, hedefli tarama doğrulamadan rapora yazılmaz.
-3. Rapor onayı engelleyici değildir, pencere dolunca otomatik gönderilir.
-4. Baseline taraması bulgu üretmez.
-5. Yanlış pozitif filtresinden geçmeyen bulgu panele düşmez.
-6. Kritik bulgular öncelik kuyruğuna girmez.
-7. Üretilen PDF'in hiçbir yerinde SeeStatus geçmez.
+## Tarama kuralları
+
+- Site başına sıralı istek, istekler arası en az 1 sn (robots.txt `Crawl-delay` daha uzunsa o)
+- Aynı anda en fazla 3 site
+- robots.txt'e uyulur; ana sayfa her durumda bir kez çekilir
+- 429/503'te exponential backoff, 3 denemeden sonra tarama `partial`
+- WAF/bot koruması (Cloudflare challenge vb.) bulgu değil, `blocker` olarak kaydedilir
+
+## Test
+
+```powershell
+.venv\Scripts\python -m pytest
+.venv\Scripts\ruff check .
+```

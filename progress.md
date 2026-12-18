@@ -1,5 +1,7 @@
 # İlerleme
 
+> **18 Aralık 2026:** Proje önce prototip olarak yapılıyor (yapılabilirlik ve fayda testi). Aktif plan ve ilerleme [`sprint.md`](sprint.md) dosyasında. Bu dosya şimdilik karar günlüğü, açık kararlar ve riskler için tutuluyor; aşağıdaki S0-S9 durum tablosu prod planına ait ve prototip bitene kadar güncellenmiyor.
+
 Son güncelleme: 2 Ekim 2026 (altyapı kararı eklendi)
 Aktif sprint: S1 (başlamadı, 5 Ekim'de başlıyor)
 Tamamlanan: S0
@@ -233,3 +235,4 @@ Altyapı işlerinin sprint dağılımı: sunucu ve IP testi S2-10, Dockerfile S7
 |---|---|
 | 2 Ekim 2026 | Repo kuruldu, S0 tamamlandı. Teknik spec sprintlere bölündü. İnceleme sonucu 12 karar kaydedildi, 6 açık karar ve 6 risk listelendi |
 | 2 Ekim 2026 | Altyapı kararı verildi (K-13, K-14, K-15, K-16). A-03 kapandı. Sunucu ve IP testi S2'ye, saklama politikası S1'e, dağıtım ve izleme işleri S8'e eklendi. İki yeni risk: R-07 WAF engeli, R-08 tek sunucu |
+| 18 Aralık 2026 | Prototip kararı: önce yapılabilirlik testi, aktif takip `sprint.md`. Prototip sprint 1 (crawler) repoya girdi. Prod iskeletinin boş paketleri, compose ve `config.py` kaldırıldı; katalog ve kararlar korundu |
