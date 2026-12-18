@@ -62,19 +62,20 @@ seestatus/
   config/
     checks.yml               # kontrol katalogu: severity, fp_risk, confirm_scans, weight, mode
     scanning.yml             # politeness, retry, kova, bulgu ömrü
-    patterns/                # analytics, wordpress, waf, js-render desenleri (sprint 2)
+    patterns.yml             # bakım, demo, analytics, PHP hata, WordPress desenleri
   src/seestatus/
     cli.py
     settings.py
     catalog.py               # checks.yml / scanning.yml yükleyici ve doğrulama
     crawler/                 # keşif, robots, sitemap, politeness, fetch
-    detectors/               # her kontrol ayrı dosya
-    pipeline/                # tarama → detector → dedup → durum makinesi
+    detectors/               # base (arayüz, kayıt), site, core, content, wordpress
+    lifecycle.py             # dedup, durum makinesi, kovalar, retry
+    pipeline/                # tarama → detector → yaşam döngüsü → DB
     store/                   # SQLAlchemy modelleri, sorgular
-    measure/                 # etiketleme export/import, metrikler
-    output/                  # JSON + Markdown/HTML bulgu dökümü
+    output/                  # HTML site sayfası + genel bakış (jinja2), JSON
+    measure/                 # etiketleme ve metrikler (sprint 3)
   tests/
-    fixtures/                # sabit HTML, robots, sitemap örnekleri
+                             # sabit HTML'ler test içinde, respx ile sunuluyor
   data/                      # sites.txt, seestatus.db, çıktılar (gitignore)
 ```
 
@@ -117,42 +118,61 @@ Sprint 1'de öğrenilenler:
 **Hedef:** Taranan sayfalardan bulgu ve kontrol kaydı üretmek, ardışık taramada doğru davranmak.
 
 ### Detector altyapısı
-- [ ] `Detector` protokolü ve `ScanContext` (site, sayfalar, header'lar, SSL bilgisi, robots, sitemap)
-- [ ] Detector'ları `config/checks.yml` kataloğuna bağla (yükleyici `catalog.py` hazır, repodan geldi); yeni kontrol = katalog satırı + detector dosyası
-- [ ] Katalogda olmayan kontrolleri ekle: `nav_404`, `analytics_present`, `maintenance_mode`, `demo_content`
-- [ ] Her detector her taramada `check_runs` satırı yazar (pass/fail/skipped/error)
+- [x] `Detector` arayüzü ve `ScanContext` (site, sayfalar, header'lar, SSL bilgisi, robots, sitemap, fetcher). Kayıt `@detector("check_id")` dekoratörüyle (`detectors/base.py`)
+- [x] Detector'lar `config/checks.yml` kataloğuna bağlı; katalogda olup detector'u olmayan kontrol çalışmaz, WordPress modülü sadece WordPress tespit edilen sitede çalışır
+- [x] Kataloğa eklenen kontroller: `maintenance_mode` (kritik), `demo_content`, `analytics_missing` (`analytics_present` yerine; bulgu sorunu anlatsın diye). `nav_404` zaten vardı
+- [x] Her detector her taramada `check_runs` satırı yazar (pass/fail/skipped/error); bir detector'un çökmesi diğerlerini durdurmaz
+- [x] Eşikler `config/scanning.yml` → `thresholds`, desenler `config/patterns.yml` (bakım, demo, analytics, PHP hata, WordPress izleri)
 
-### Kontroller (landing'deki 6 + kritikler + WordPress)
-- [ ] `reachability`: ana sayfa 5xx, bağlantı reddi, DNS (fp_risk high)
-- [ ] `ssl_expiry`: kalan gün, 30/14/7 eşikleri (asla `pending` olmaz)
-- [ ] `ssl_chain`: eksik intermediate, hostname uyuşmazlığı
-- [ ] `accidental_noindex`: robots `Disallow: /` veya meta `noindex`
-- [ ] `nav_404`: navigasyondan linkli 404
-- [ ] `broken_internal_link`: iç link 404/410
-- [ ] `broken_external_link`: dış link 404/410, HEAD sonra GET, domain başına sınır (fp_risk high)
-- [ ] `slow_ttfb` / açılış süresi: TTFB ve HTML indirme süresi, geçen taramayla fark (fp_risk high)
-- [ ] `analytics_present` **(yeni)**: GA4 `G-`, `gtag.js`, GTM `GTM-`, eski `UA-`; sayfa bazında var/yok, "24/24 sayfa"
-- [ ] `missing_title`, `missing_meta_desc`
-- [ ] WordPress tespiti (`wp-content`, generator, `/wp-json`) ve `wp_readme_exposed`, `wp_version_leak`, `wp_users_endpoint`, `wp_xmlrpc_open`, `wp_debug_output`
-- [ ] Her detector için fixture'lı unit test
+### Kontroller (32 detector; sadece 4 KVKK kontrolü kapsam dışı kaldı)
+- [x] `reachability`: ana sayfa 5xx, bağlantı reddi, DNS, timeout. Ana sayfa ağ hatasında tarama içinde 1 kez tekrar denenir
+- [x] `ssl_expiry`: 30 günde medium, 14 ve altında critical; süresi geçmiş sertifika da burada
+- [x] `ssl_chain`: eksik intermediate, hostname uyuşmazlığı, self-signed (badssl.com test siteleriyle doğrulandı)
+- [x] `accidental_noindex`: robots.txt Googlebot'a `Disallow: /`, meta robots veya `X-Robots-Tag` noindex. Sadece bizim botu engelleyen robots bulgu değil, `blocker`
+- [x] `nav_404`: menüdeki link 404/410. Crawler artık menü linklerini sitemap'ten önce çekiyor (sayfa limiti dolsa da menü kontrol edilir)
+- [x] `broken_internal_link`: iç link 404/410, linkin bulunduğu sayfalarla birlikte; menüdekiler `nav_404`'te
+- [x] `broken_external_link`: ayrı bütçe (150 link, host başına 5, host başına 2 sn), HEAD sonra GET; sadece 404/410 ve DNS hatası kırık sayılır. `info` kovasına düşer
+- [x] `slow_ttfb`: TTFB > 2000 ms, retry'lı. *Geçen taramayla fark henüz yok*
+- [x] `analytics_missing`: GA4, GTM, UA, gtag.js, Yandex, Matomo, Plausible, Vercel, Cloudflare, Clarity, Hotjar. Kapsam her taramada kontrol kaydında ("20/20 sayfa")
+- [x] `missing_title`, `missing_meta_desc`, `h1_problem`, `canonical_problem`, `missing_lang`, `missing_alt`, `duplicate_title`, `duplicate_meta_desc`, `mixed_content`, `form_action_broken`, `redirect_chain`, `redirect_loop`, `security_headers`, `sitemap_missing`, `missing_favicon`, `heavy_image`
+- [x] WordPress tespiti (`wp-content`/`wp-includes`, generator, `api.w.org`) ve `wp_readme_exposed`, `wp_version_leak`, `wp_users_endpoint`, `wp_xmlrpc_open` (POST atmadan, GET'e verilen 405 metninden), `wp_debug_output`
+- [x] Her detector için unit test (respx ile sabit HTML, gerçek crawler'dan geçerek)
 
-### Bulgu yaşam döngüsü
-- [ ] `dedup_key = sha256(site_id|check_id|normalized_target)`
-- [ ] Durum makinesi: `pending → open → agency_closed → verified_closed → reopened`, ayrıca `dismissed` ve `expired`. `progress.md` kararları: `dismissed` dedup'a dahil (K-07), `agency_closed` yine görülürse `open` (K-08), `resolved_unclaimed` (K-01)
-- [ ] `confirm_count`, `last_seen` güncellemesi; şiddet değişince yeni kayıt açılmaz
-- [ ] Retry politikası (`config/scanning.yml` → `retry`, `confirm_scans`; karar K-12). Prototipte aralıklar ayarlanabilir; `seestatus recheck` komutu zamanı gelmiş retry'ları koşar
-- [ ] Kova ataması (`now` / `next` / `archive`), kritik bulgular hep `now`
-- [ ] Sayfa envanteri farkı: önceki taramaya göre yeni ve kaybolan sayfalar
+### Bulgu yaşam döngüsü (`lifecycle.py`)
+- [x] `dedup_key = sha256(site_id|check_id|normalized_target)`
+- [x] Durum makinesi: `pending → open → agency_closed → verified_closed → reopened`, `dismissed`, `expired`. Kararlar: `dismissed` dedup'a dahil (K-07), `agency_closed` yine görülürse `open` (K-08), kaybolan `open` bulgu `resolved_unclaimed` (K-01), geri gelirse `open` ve `flap_count` artar
+- [x] `confirm_count`, `last_seen`; şiddet değişince aynı kayıt güncellenir (SSL 25 gün → 5 gün)
+- [x] Retry (`scanning.yml` → `retry`, `confirm_scans`; K-12). `seestatus recheck [--force]` zamanı gelen retry'ları koşar. Hedefli tekrar kontrolü olan kontroller: reachability, nav_404, slow_ttfb, broken_external_link, wp_debug_output, maintenance_mode
+- [x] Kova ataması: kritikler hep `now`, kapasite 8, yaşlandırma (K-03), `info` kovası (K-05), düşükler `archive`
+- [x] Sayfa envanteri farkı: önceki taramaya göre yeni ve kaybolan sayfalar (site sayfasında)
+- [x] Bir bulgu ancak hedefi o taramada gerçekten kontrol edildiyse "kayboldu" sayılır (sayfa limiti yüzünden çekilmeyen sayfa "düzeldi" sanılmaz)
 
 ### Sprint 1'den çıkan aday kontroller
-- [ ] `maintenance_mode` (kritik aday): sayfaların çoğu aynı `content_hash`'i veriyor ve içerik ince; ya da bilinen bakım eklentisi desenleri
-- [ ] `demo_content` (orta aday): sitemap'te veya sayfalarda tema demo içeriği (`hello-world`, `sample-page`, lorem ipsum, `post-format-*`)
+- [x] `maintenance_mode`: ince ana sayfa + bakım deseni, ya da sayfaların %80'i ana sayfayla aynı metin (en az 3 sayfa)
+- [x] `demo_content`: sitemap'te/sayfalarda tema demo içeriği (`hello-world`, `sample-page`, `post-format-*`, lorem ipsum); 404 dönen demo sayfası sayılmaz
 
 ### Çıktı
-- [ ] `seestatus show <site>`: bulguların kovalara göre Markdown/HTML dökümü
-- [ ] JSON export
+- [x] `seestatus show <site>`: site sayfası (kovalar, kanıtlar, onay bekleyenler, geçmiş, sayfa envanteri, yapılan kontroller), tarayıcıda açılır
+- [x] `seestatus report`: tüm siteler için genel bakış (`data/out/index.html`). `scan` ve `batch` sonunda otomatik yazılır
+- [x] `seestatus export <site>`: JSON
 
 **Bitti sayılır:** Spec'in test kriterleri geçiyor. Aynı bulgu 4 ardışık taramada tek kayıt kalıyor (`confirm_count=4`). Timeout sonrası başarılı retry bulgu üretmiyor. 4 kez 5xx veren site `pending`'de takılmıyor. `verified_closed` bulgu tekrar görülünce `reopened` oluyor.
+
+**Durum (2026-12-18):** Tamamlandı. Bitiş kriterlerinin dördü de testli (`tests/test_lifecycle.py`). Toplam 101 test geçiyor. Gerçek ağda 3 sitede (statik, WordPress, Next.js) iki tur tarandı: her biri 25 sn altında, ikinci turda yeni bulgu 0, kaybolup geri gelen 0, onay bekleyenlerin hepsi onaylandı. Sprint 1'in eksik kalan Next.js denemesi de böylece yapıldı (nextjs.org sunucu tarafında render ediliyor, JS kabuğu sayılmadı; doğru).
+
+Sprint 2'de öğrenilenler:
+- **Kritik yanlış pozitif yakalandı:** SSL probu Windows'un sertifika deposunu kullanıyordu, deposunda bir kök sertifika eksikti ve example.com'a "zincir hatalı" (kritik) dedi. Artık httpx ile aynı depo (certifi) kullanılıyor. Bu tür hataların ilk gerçek turda görülmesi prototipin amacı.
+- nextjs.org'da `sitemap.xml` 500 dönüyor, robots.txt 404: gerçek bulgu.
+- Denenen WordPress sitesinde `readme.html` ve XML-RPC açık; bakım modu ve demo içerik doğru yakalandı.
+- Site bakım modundayken diğer içerik bulguları (meta açıklama, aynı açıklama) gürültü oluyor. Sprint 3'te bakım modu varken içerik kontrollerini bastırmak değerlendirilecek.
+- example.com gibi "sade ama sağlam" sitelerde canonical, H1 ve meta açıklama bulguları teknik olarak doğru ama değersiz. Sprint 3 etiketlemesinde `trivial` oranı bunu ölçecek.
+
+Prototip kararları (spec'ten sapma, prod'a geçerken `progress.md`'ye işlenmeli):
+- Baseline taraması da bulgu kaydeder ama `baseline=true` işaretli (spec §2.4 "baseline bulgu üretmez"). Prototipte ölçüm için ilk turun bulgularına ihtiyacımız var. Prod'da baseline bulgularının ajansa nasıl ve ne zaman gösterileceği açık ürün sorusu.
+- `now` kovası kapasitesi bulgu başına değil kontrol başına sayılıyor: "14 sayfada meta açıklama yok" tek iş. Yoksa tek bir kontrol kovayı dolduruyor.
+- Yeni durum `discarded`: onay bekleyen aday retry'da ya da sonraki taramada kaybolursa silinmez, işaretlenir. FP filtresinin ne kadar iş yaptığını ölçmek için.
+- Boş `form action` ve boş `alt=""` bulgu sayılmıyor: ikisi de HTML'de geçerli kullanım (spec ikisini de sayıyor).
+- `heavy_image` sadece sitenin kendi sunucusundaki görsellere HEAD atıyor (CDN'lere kibarlık), en fazla 40 görsel.
 
 ---
 
@@ -163,9 +183,10 @@ Sprint 1'de öğrenilenler:
 - [ ] Test listesi: 20-30 site; ağırlık WordPress, birkaç Next.js/Wix/statik. Tercihen bir ajansın gerçek portföyü
 - [ ] Etik ve politeness kontrolü: robots uyumu, tanımlayıcı User-Agent, düşük hız
 - [ ] Toplu tarama (tur 1)
-- [ ] `seestatus label export`: bulguları CSV'ye dök (site, check, hedef, kanıt, `label`, `not`)
+- [ ] **Etiketleme HTML'den (karar 2026-12-18, CSV yerine):** site sayfasında her bulgunun yanında `doğru / yanlış / önemsiz / önemli` butonları ve not alanı. `seestatus label` küçük bir yerel sunucu açar, tıklamalar doğrudan SQLite'a (`findings.label`, `label_note`) yazılır
 - [ ] Elle etiketleme: `tp` (doğru), `fp` (yanlış), `trivial` (doğru ama önemsiz), `important` (iş değeri yüksek)
-- [ ] `seestatus label import` ve `seestatus metrics`: tablodaki tüm ölçütleri hesaplayan rapor
+- [ ] `seestatus metrics`: tablodaki tüm ölçütleri hesaplayan rapor (HTML genel bakışa da eklenir)
+- [ ] Bakım modu varken içerik kontrollerini bastırma kararı (Sprint 2 gözlemi)
 - [ ] FP kaynaklarını sınıflandır: timeout, WAF, dış link, JS render, parser hatası
 - [ ] Hızlı düzeltmeler: en çok FP üreten 2-3 kaynağa yama (eşik, retry, desen)
 - [ ] Tur 2 (en az 2 gün sonra): retry ve `pending → open` geçişlerinin gerçek davranışı

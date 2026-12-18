@@ -71,6 +71,18 @@ checks:
     mode: finding
     notify: immediate
 
+  # Prototip sprint 1'den: denenen WordPress sitesinin tüm sayfaları aynı bakım sayfasıydı.
+  # Site "açık" görünüyor ama ziyaretçi hiçbir içeriği göremiyor.
+  maintenance_mode:
+    severity: critical
+    fp_risk: medium
+    confirm_scans: 2        # planlı kısa bakım tek taramada bulgu olmasın
+    target_type: site
+    weight: 95
+    module: core
+    mode: finding
+    notify: immediate
+
   # --- Orta: haftalık tura girer ---
 
   form_action_broken:
@@ -217,6 +229,29 @@ checks:
     weight: 20
     module: core
     mode: info
+    notify: none
+
+  # Prototip sprint 1'den: sitemap'te tema demo içerikleri (hello-world, lorem ipsum).
+  demo_content:
+    severity: medium
+    fp_risk: low
+    confirm_scans: 1
+    target_type: site
+    weight: 42
+    module: core
+    mode: finding
+    notify: none
+
+  # Landing'deki "analytics 24/24 sayfada" iddiası. Etiket bazı sitelerde rıza aracıyla
+  # JavaScript üzerinden yükleniyor, o yüzden tek taramada kesinleşmez.
+  analytics_missing:
+    severity: medium
+    fp_risk: medium
+    confirm_scans: 2
+    target_type: site
+    weight: 52
+    module: core
+    mode: finding
     notify: none
 
   # --- Düşük: arşiv kovası ---

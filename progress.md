@@ -236,3 +236,4 @@ Altyapı işlerinin sprint dağılımı: sunucu ve IP testi S2-10, Dockerfile S7
 | 2 Ekim 2026 | Repo kuruldu, S0 tamamlandı. Teknik spec sprintlere bölündü. İnceleme sonucu 12 karar kaydedildi, 6 açık karar ve 6 risk listelendi |
 | 2 Ekim 2026 | Altyapı kararı verildi (K-13, K-14, K-15, K-16). A-03 kapandı. Sunucu ve IP testi S2'ye, saklama politikası S1'e, dağıtım ve izleme işleri S8'e eklendi. İki yeni risk: R-07 WAF engeli, R-08 tek sunucu |
 | 18 Aralık 2026 | Prototip kararı: önce yapılabilirlik testi, aktif takip `sprint.md`. Prototip sprint 1 (crawler) repoya girdi. Prod iskeletinin boş paketleri, compose ve `config.py` kaldırıldı; katalog ve kararlar korundu |
+| 18 Aralık 2026 | Prototip sprint 2: 32 detector, bulgu yaşam döngüsü (K-01, K-03, K-05, K-07, K-08, K-12 uygulandı), HTML çıktı. Spec'ten prototip sapmaları `sprint.md` Sprint 2 bölümünde listelendi |

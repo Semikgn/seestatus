@@ -1,0 +1,34 @@
+{% extends "_base.html.j2" %}
+{% block title %}Siteler · See Status{% endblock %}
+{% block body %}
+<h1>Siteler</h1>
+<p class="meta"><span>{{ reports|length }} site</span><span>Oluşturulma: {{ now|dt }}</span></p>
+{% set scanned = reports|selectattr("scan")|list %}
+{% set blocked = scanned|selectattr("scan.blocker")|list %}
+<div class="chips">
+  <div class="chip"><b>{{ scanned|length - blocked|length }}/{{ scanned|length }}</b><span>Engelsiz taranan</span></div>
+  <div class="chip"><b>{{ reports|selectattr("critical_count")|list|length }}</b><span>Kritik bulgulu site</span></div>
+  <div class="chip"><b>{{ reports|map(attribute="counts")|map(attribute="now")|sum }}</b><span>Şimdi kovasında bulgu</span></div>
+</div>
+{% if reports %}
+<div class="scroll"><table>
+  <tr><th>Site</th><th>Son tarama</th><th>Durum</th><th class="num">Sayfa</th><th class="num">Süre</th>
+      <th class="num">Kritik</th><th class="num">Şimdi</th><th class="num">Sırada</th><th class="num">Arşiv</th><th class="num">Bilgi</th><th class="num">Onay bekl.</th></tr>
+  {% for r in reports %}
+  <tr>
+    <td><a href="{{ r.site.url|host }}.html">{{ r.site.url|host }}</a><div class="small muted">{{ r.site.platform }}</div></td>
+    <td class="small">{{ r.scan.started_at|dt if r.scan else "—" }}</td>
+    <td>{% if not r.scan %}—{% elif r.scan.blocker %}<span class="badge medium">{{ r.scan.blocker }}</span>{% elif r.scan.status == "failed" %}<span class="badge critical">failed</span>{% else %}<span class="badge pass">{{ r.scan.status }}</span>{% endif %}</td>
+    <td class="num">{{ r.scan.pages_fetched if r.scan else "" }}</td>
+    <td class="num">{{ "%.0f sn"|format(r.scan.duration_s) if r.scan else "" }}</td>
+    <td class="num">{% if r.critical_count %}<span class="badge critical">{{ r.critical_count }}</span>{% else %}0{% endif %}</td>
+    {% for key in ("now", "next", "archive", "info") %}
+    <td class="num">{{ r.task_counts[key] }} <span class="muted small">/ {{ r.counts[key] }}</span></td>
+    {% endfor %}
+    <td class="num">{{ r.pending|length }}</td>
+  </tr>
+  {% endfor %}
+</table></div>
+<p class="small muted">Kova sütunları: iş sayısı / bulgu sayısı. Aynı kontrolün birden fazla sayfadaki bulguları tek iş sayılır.</p>
+{% else %}<p class="empty">Henüz taranmış site yok. <code>seestatus batch siteler.txt</code> ile başlayın.</p>{% endif %}
+{% endblock %}

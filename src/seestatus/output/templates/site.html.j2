@@ -1,0 +1,96 @@
+{% extends "_base.html.j2" %}
+{% import "_macros.html.j2" as m %}
+{% block title %}{{ r.site.url|host }} · See Status{% endblock %}
+{% block body %}
+<p class="small"><a href="index.html">← Tüm siteler</a></p>
+<h1>{{ r.site.url|host }}</h1>
+<div class="meta">
+  <span><a href="{{ r.site.url }}">{{ r.site.url }}</a></span>
+  <span>Platform: {{ r.site.platform }}</span>
+  {% if r.scan %}
+  <span>Son tarama: {{ r.scan.started_at|dt }} ({{ r.scan.kind }})</span>
+  <span>Durum: {{ r.scan.status }}</span>
+  <span>{{ r.scan.pages_fetched }} sayfa / {{ r.scan.pages_discovered }} keşif</span>
+  <span>{{ "%.0f"|format(r.scan.duration_s) }} sn, {{ r.scan.request_count }} istek</span>
+  <span>Toplam {{ r.scan_count }} tarama</span>
+  {% endif %}
+</div>
+{% if r.scan and r.scan.blocker %}
+<p class="empty"><span class="badge medium">Taranamadı</span> Engel: <b>{{ r.scan.blocker }}</b>. Bu bir bulgu değil; site botları engelliyor ya da tarama izni vermiyor.</p>
+{% endif %}
+{% if r.scan and r.scan.error %}
+<p class="empty"><span class="badge critical">Hata</span> {{ r.scan.error }}</p>
+{% endif %}
+
+<div class="chips">
+  {% for key, name in BUCKETS %}
+  <div class="chip"><b>{{ r.task_counts[key] }}</b><span>{{ name }} · {{ r.counts[key] }} bulgu</span></div>
+  {% endfor %}
+  <div class="chip"><b>{{ r.pending|length }}</b><span>Onay bekleyen</span></div>
+  <div class="chip"><b>{{ r.resolved|length }}</b><span>Kendiliğinden düzelen</span></div>
+</div>
+
+{% for key, name in BUCKETS %}
+<h2>{{ name }} <small>{{ r.task_counts[key] }} iş, {{ r.counts[key] }} bulgu</small></h2>
+{% if r.buckets[key] %}
+  {% for g in r.buckets[key] %}
+  <details class="group"{% if key == "now" %} open{% endif %}>
+    <summary>
+      <span class="badge {{ 'info' if key == 'info' else g.severity }}">{{ SEVERITY_LABELS.get(g.severity, g.severity) }}</span>
+      <span class="title">{{ g.label }}</span>
+      {% if g.findings|length > 1 %}<span class="muted">{{ g.findings|length }} yerde</span>{% endif %}
+      <span class="right">{{ g.check_id }} · ilk {{ g.first_seen|day }}{% if g.any_baseline %} · baseline{% endif %}</span>
+    </summary>
+    <div class="items">
+      {% for f in g.findings %}{{ m.finding_row(f) }}{% endfor %}
+    </div>
+  </details>
+  {% endfor %}
+{% else %}
+  <p class="empty">Bu kovada madde yok.</p>
+{% endif %}
+{% endfor %}
+
+<h2>Onay bekleyen <small>yanlış pozitif filtresi: panele henüz düşmedi</small></h2>
+{% if r.pending %}
+<details class="group"><summary><span class="title">{{ r.pending|length }} aday bulgu</span></summary>
+  <div class="items">{% for f in r.pending %}<div class="item"><b>{{ label(f.check_id) }}</b>{{ m.finding_row(f) }}</div>{% endfor %}</div>
+</details>
+{% else %}<p class="empty">Onay bekleyen aday yok.</p>{% endif %}
+
+{% if r.resolved or r.discarded %}
+<h2>Geçmiş <small>kendiliğinden düzelen ve filtrenin elediği</small></h2>
+<details class="group"><summary><span class="title">{{ r.resolved|length }} düzelen, {{ r.discarded|length }} elenen</span></summary>
+  <div class="items">
+  {% for f in r.resolved + r.discarded %}<div class="item"><b>{{ label(f.check_id) }}</b>{{ m.finding_row(f, show_state=true) }}</div>{% endfor %}
+  </div>
+</details>
+{% endif %}
+
+{% if r.pages_added is not none %}
+<h2>Sayfa envanteri <small>önceki taramaya göre</small></h2>
+{% if r.pages_added or r.pages_removed %}
+<details class="group"><summary><span class="title">{{ r.pages_added|length }} yeni, {{ r.pages_removed|length }} kaybolan sayfa</span></summary>
+  <div class="items">
+  {% for u in r.pages_added %}<div class="item target"><span class="badge pass">yeni</span> <a href="{{ u }}">{{ u|path }}</a></div>{% endfor %}
+  {% for u in r.pages_removed %}<div class="item target"><span class="badge skipped">kayboldu</span> <a href="{{ u }}">{{ u|path }}</a></div>{% endfor %}
+  </div>
+</details>
+{% else %}<p class="empty">Değişiklik yok.</p>{% endif %}
+{% endif %}
+
+<h2>Yapılan kontroller <small>son tarama</small></h2>
+{% if r.check_runs %}
+<div class="scroll"><table>
+  <tr><th>Kontrol</th><th>Sonuç</th><th class="num">Bulgu</th><th>Ayrıntı</th></tr>
+  {% for run in r.check_runs %}
+  <tr>
+    <td>{{ label(run.check_id) }}<div class="small muted">{{ run.check_id }}</div></td>
+    <td><span class="badge {{ run.result }}">{{ RESULT_LABELS[run.result] }}</span></td>
+    <td class="num">{{ run.detail.get("findings", 0) }}</td>
+    <td class="small muted">{{ run.detail|detail }}</td>
+  </tr>
+  {% endfor %}
+</table></div>
+{% else %}<p class="empty">Kontrol kaydı yok.</p>{% endif %}
+{% endblock %}

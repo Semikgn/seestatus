@@ -25,6 +25,18 @@ def get_or_create_site(session: Session, url: str) -> Site:
     return site
 
 
+def find_site(session: Session, url: str) -> Site | None:
+    key = site_key(url)
+    site = session.scalar(select(Site).where(Site.url == key)) if key else None
+    if site is None and key:
+        # www'li/www'suz ve http/https farki: host ile ara
+        host = (urlsplit(key).hostname or "").removeprefix("www.")
+        for candidate in session.scalars(select(Site)):
+            if (urlsplit(candidate.url).hostname or "").removeprefix("www.") == host:
+                return candidate
+    return site
+
+
 def save_crawl(session: Session, site: Site, crawl: CrawlResult) -> Scan:
     has_previous = session.scalar(select(Scan.id).where(Scan.site_id == site.id).limit(1))
     scan = Scan(

@@ -1,0 +1,1 @@
+"""Admin icin HTML ciktilar."""

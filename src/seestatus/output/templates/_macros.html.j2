@@ -1,0 +1,36 @@
+{% macro value(v) -%}
+  {% if v is mapping %}
+    {% if v.page is defined %}<a href="{{ v.page }}">{{ v.page|path }}</a>{% if v.text %} <span class="muted">“{{ v.text }}”</span>{% endif %}
+    {% elif v.url is defined and v.status is defined %}{{ v.url|path }} → {{ v.status }}
+    {% elif v.url is defined %}<a href="{{ v.url }}">{{ v.url|path }}</a>{% if v.pattern %} <span class="muted">({{ v.pattern }})</span>{% endif %}{% if v.patterns %} <span class="muted">({{ v.patterns|join(", ") }})</span>{% endif %}
+    {% elif v.source is defined %}{{ v.source }}: <code>{{ v.directive }}</code>
+    {% elif v.at is defined %}{{ v.at[:16] }} → {{ "var" if v.present else ("yok" if v.present is false else "bilinmiyor") }}
+    {% else %}{% for k, x in v.items() %}{{ k }}: {{ x }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}
+  {% elif v is string and v.startswith("http") %}<a href="{{ v }}">{{ v|path }}</a>
+  {% else %}{{ v }}{% endif %}
+{%- endmacro %}
+
+{% macro evidence(f) %}
+  {% set items = f.evidence|evidence %}
+  {% if items %}
+  <dl>
+    {% for k, v in items %}
+    <dt>{{ k }}</dt>
+    <dd>{% if v is sequence and v is not string %}{% if v|length == 1 %}{{ value(v[0]) }}{% else %}<ul>{% for x in v %}<li>{{ value(x) }}</li>{% endfor %}</ul>{% endif %}{% else %}{{ value(v) }}{% endif %}</dd>
+    {% endfor %}
+  </dl>
+  {% endif %}
+{% endmacro %}
+
+{% macro finding_row(f, show_state=false) %}
+  <div class="item">
+    {% if f.target %}<div class="target">{% if f.target.startswith("http") %}<a href="{{ f.target }}">{{ f.target|path }}</a>{% else %}{{ f.target }}{% endif %}</div>{% endif %}
+    <div class="small muted">
+      {% if show_state %}<span class="badge skipped">{{ STATE_LABELS[f.state] }}</span> {% endif %}
+      ilk görülme {{ f.first_seen|day }} · son {{ f.last_seen|day }} · {{ f.confirm_count }} taramada görüldü
+      {% if f.baseline %} · <span title="İlk taramada zaten vardı">baseline</span>{% endif %}
+      {% if f.flap_count %} · {{ f.flap_count }} kez kaybolup geri geldi{% endif %}
+    </div>
+    {{ evidence(f) }}
+  </div>
+{% endmacro %}

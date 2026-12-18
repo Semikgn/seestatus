@@ -1,5 +1,6 @@
 """Tek bir sitenin taranmasi: kesif, sayfa cekme, engel tespiti."""
 
+import asyncio
 import hashlib
 import re
 import time
@@ -23,6 +24,10 @@ from seestatus.crawler.urls import (
     same_site,
 )
 from seestatus.settings import CrawlSettings
+
+# Ana sayfa ag hatasinda (timeout, baglanti) bir kez daha denenir; gece yuku
+# kaynakli tek seferlik hatalar "site cokmus" sayilmasin.
+HOME_RETRY_ERRORS = ("timeout", "connect", "protocol", "refused")
 
 FALLBACK_SITEMAPS = ("/sitemap.xml", "/sitemap_index.xml", "/wp-sitemap.xml")
 _WS = re.compile(rb"\s+")
@@ -63,6 +68,8 @@ class CrawlResult:
     crawl_delay_s: float = 0.0
     sitemap_sources: list[str] = field(default_factory=list)
     sitemap_url_count: int = 0
+    sitemap_urls: list[str] = field(default_factory=list)
+    home_attempts: int = 0
     pages: list[PageData] = field(default_factory=list)
     discovered: int = 0
     skipped_by_robots: int = 0
@@ -70,11 +77,16 @@ class CrawlResult:
 
 
 async def crawl_site(
-    start_url: str, client: httpx.AsyncClient, settings: CrawlSettings
+    start_url: str,
+    client: httpx.AsyncClient,
+    settings: CrawlSettings,
+    fetcher: SiteFetcher | None = None,
 ) -> CrawlResult:
+    """Siteyi tarar. `fetcher` verilirse (detector'lar ayni kibarlik kurallariyla devam
+    etsin diye) onu kullanir."""
     t0 = time.perf_counter()
     result = CrawlResult(start_url=start_url, started_at=datetime.now(UTC))
-    fetcher = SiteFetcher(client, settings)
+    fetcher = fetcher or SiteFetcher(client, settings)
     try:
         await _crawl(result, fetcher, settings)
     finally:
@@ -95,6 +107,11 @@ async def _crawl(result: CrawlResult, fetcher: SiteFetcher, settings: CrawlSetti
 
     # 1) Ana sayfa: sitenin gercek origin'i yonlendirmelerden sonra belli olur.
     home = await fetcher.fetch(start, allow_cross_origin=True)
+    result.home_attempts = 1
+    if home.error and home.error.startswith(HOME_RETRY_ERRORS):
+        await asyncio.sleep(settings.home_retry_delay_s)
+        home = await fetcher.fetch(start, allow_cross_origin=True)
+        result.home_attempts = 2
     if home.error or home.status is None:
         result.status, result.error = "failed", home.error or "no_response"
         return
@@ -145,6 +162,10 @@ async def _crawl(result: CrawlResult, fetcher: SiteFetcher, settings: CrawlSetti
         queue.append((url, depth, source))
 
     sitemap_urls = await _collect_sitemap_urls(fetcher, origin, robots, settings, result)
+    result.sitemap_urls = sitemap_urls
+    # Navigasyon linkleri once: sayfa limiti sitemap'le dolsa bile menudeki her link
+    # mutlaka cekilir (nav_404 kontrolu buna dayaniyor).
+    _enqueue_links(home_page, enqueue, settings, nav_only=True)
     for u in sitemap_urls:
         enqueue(u, 1, "sitemap")
     _enqueue_links(home_page, enqueue, settings)
@@ -168,11 +189,13 @@ async def _crawl(result: CrawlResult, fetcher: SiteFetcher, settings: CrawlSetti
     result.discovered = len(seen)
 
 
-def _enqueue_links(page: PageData, enqueue, settings: CrawlSettings) -> None:
+def _enqueue_links(
+    page: PageData, enqueue, settings: CrawlSettings, nav_only: bool = False
+) -> None:
     if page.parsed is None or page.depth >= settings.max_depth:
         return
     for link in page.parsed.links:
-        if link.internal:
+        if link.internal and (link.in_nav or not nav_only):
             enqueue(link.url, page.depth + 1, "link")
 
 

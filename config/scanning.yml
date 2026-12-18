@@ -33,6 +33,17 @@ retry:
     attempts: 1
     delays_s: []
 
+# Detector eşikleri (spec §7). Prototipte burada ayarlanıyor.
+thresholds:
+  slow_ttfb_ms: 2000
+  redirect_chain_hops: 3
+  heavy_image_bytes: 1048576     # 1 MB (K-04)
+  ssl_expiry_days: [30, 14, 7]   # 30'da medium, 14 ve altında critical
+  # Bakım modu: çekilen HTML sayfalarının bu oranı aynı içeriği veriyorsa (en az 3 sayfa)
+  maintenance_same_content_ratio: 0.8
+  maintenance_min_pages: 3
+  analytics_min_coverage: 0.9    # sayfaların %90'ından azında etiket varsa bulgu
+
 buckets:
   now_capacity: 8                # kritikler bu kapasiteden önce yerleşir
   # Ağırlığı düşük maddelerin next kovasında çürümesini engeller: her hafta beklemenin

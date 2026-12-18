@@ -7,6 +7,7 @@ HTTP katmani olmadan test edilebilir.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, get_args
@@ -137,3 +138,64 @@ def retry_policy_for(check: Check, scanning_config: dict[str, Any]) -> dict[str,
         raise CatalogError(f"retry politikasi eksik: {check.fp_risk}")
     policy: dict[str, Any] = policies[check.fp_risk]
     return policy
+
+
+@dataclass(frozen=True)
+class Patterns:
+    """`patterns.yml` icerigi; regex'ler derlenmis halde."""
+
+    maintenance_text: tuple[str, ...]
+    maintenance_html: tuple[str, ...]
+    demo_paths: tuple[str, ...]
+    demo_text: tuple[str, ...]
+    analytics: dict[str, re.Pattern[str]]
+    php_errors: tuple[re.Pattern[str], ...]
+    wordpress_html: tuple[str, ...]
+
+
+def load_patterns(config_dir: Path | None = None) -> Patterns:
+    data = _read_yaml((config_dir or DEFAULT_CONFIG_DIR) / "patterns.yml")
+
+    def words(key: str) -> tuple[str, ...]:
+        values = data.get(key) or []
+        if not isinstance(values, list):
+            raise CatalogError(f"patterns.yml: '{key}' liste olmali")
+        return tuple(str(v).lower() for v in values)
+
+    try:
+        analytics = {k: re.compile(v) for k, v in (data.get("analytics") or {}).items()}
+        php_errors = tuple(
+            re.compile(p, re.IGNORECASE | re.DOTALL) for p in data.get("php_errors") or []
+        )
+    except re.error as exc:
+        raise CatalogError(f"patterns.yml: gecersiz regex: {exc}") from exc
+    return Patterns(
+        maintenance_text=words("maintenance_text"),
+        maintenance_html=words("maintenance_html"),
+        demo_paths=words("demo_paths"),
+        demo_text=words("demo_text"),
+        analytics=analytics,
+        php_errors=php_errors,
+        wordpress_html=words("wordpress_html"),
+    )
+
+
+@dataclass(frozen=True)
+class Config:
+    """Detector'larin ve bulgu yasam dongusunun ihtiyac duydugu tum konfigurasyon."""
+
+    catalog: dict[str, Check]
+    scanning: dict[str, Any]
+    patterns: Patterns
+
+    @property
+    def thresholds(self) -> dict[str, Any]:
+        return self.scanning.get("thresholds", {})
+
+
+def load_config(config_dir: Path | None = None) -> Config:
+    return Config(
+        catalog=load_catalog(config_dir),
+        scanning=load_scanning_config(config_dir),
+        patterns=load_patterns(config_dir),
+    )

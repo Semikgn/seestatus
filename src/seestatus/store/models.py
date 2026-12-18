@@ -89,9 +89,22 @@ class Page(Base):
     scan: Mapped[Scan] = relationship(back_populates="pages")
 
 
-class Finding(Base):
-    """Sprint 2'de doldurulacak."""
+# Durumlar (spec §5 + prototip eklemeleri):
+#   pending           tespit edildi, confirm_scans kadar taramada gorulmedi; panele dusmez
+#   open              panelde
+#   agency_closed     ajans "kapattim" dedi, dogrulama bekliyor
+#   verified_closed   hedefli tarama temiz dondu
+#   reopened          verified_closed iken tekrar goruldu (open gibi davranir)
+#   dismissed         ajans "bizim isimiz degil" dedi; tekrar uretilmez (K-07)
+#   expired           90 gun gorulmedi
+#   resolved_unclaimed  open iken taramada kayboldu, ajans kapattim demedi (K-01)
+#   discarded         (prototip) pending iken retry'da ya da sonraki taramada kayboldu;
+#                     yanlis pozitif filtresinin yakaladigi aday. FP olcumu icin silinmez.
+FINDING_STATES = ("pending", "open", "agency_closed", "verified_closed", "reopened",
+                  "dismissed", "expired", "resolved_unclaimed", "discarded")  # fmt: skip
 
+
+class Finding(Base):
     __tablename__ = "findings"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -112,12 +125,29 @@ class Finding(Base):
     verified_at: Mapped[datetime | None]
     agency_note: Mapped[str | None] = mapped_column(Text)
     show_as_ongoing: Mapped[bool] = mapped_column(default=False)
+    # Prototip alanlari
+    mode: Mapped[str] = mapped_column(String(12), default="finding")  # finding | info
+    last_scan_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("scans.id"))
+    # Ilk kez baseline taramasinda goruldu (sitede zaten vardi). Spec §2.4: baseline bulgu
+    # uretmez; prototipte olcum icin kaydediyoruz ama ayri isaretliyoruz.
+    baseline: Mapped[bool] = mapped_column(default=False)
+    opened_at: Mapped[datetime | None]
+    resolved_at: Mapped[datetime | None]
+    next_retry_at: Mapped[datetime | None]
+    # Kaybolup geri gelme sayisi (T4 tutarlilik olcumu)
+    flap_count: Mapped[int] = mapped_column(default=0)
+    # Etiketleme (sprint 3): tp | fp | trivial | important
+    label: Mapped[str | None] = mapped_column(String(12))
+    label_note: Mapped[str | None] = mapped_column(Text)
 
-    __table_args__ = (Index("ix_findings_site_check", "site_id", "check_id"),)
+    __table_args__ = (
+        Index("ix_findings_site_check", "site_id", "check_id"),
+        Index("ix_findings_site_state", "site_id", "state"),
+    )
 
 
 class CheckRun(Base):
-    """Sprint 2'de doldurulacak."""
+    """Her kontrolun her taramadaki sonucu; bulgu uretsin ya da uretmesin (spec §7)."""
 
     __tablename__ = "check_runs"
 

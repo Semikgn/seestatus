@@ -92,13 +92,18 @@ class SiteFetcher:
         self._last_request: float | None = None
 
     async def fetch(
-        self, url: str, *, body_mode: BodyMode = "html", allow_cross_origin: bool = False
+        self,
+        url: str,
+        *,
+        body_mode: BodyMode = "html",
+        allow_cross_origin: bool = False,
+        method: Literal["GET", "HEAD"] = "GET",
     ) -> FetchResult:
         hops: list[Hop] = []
         visited = {url}
         current = url
         for _ in range(self.settings.max_redirect_hops + 1):
-            r = await self._request(current, body_mode)
+            r = await self._request(current, body_mode, method)
             location = r.headers.get("location")
             if r.error or r.status not in REDIRECT_CODES or not location:
                 return self._finalize(r, url, current, hops)
@@ -123,10 +128,10 @@ class SiteFetcher:
         r.hops = hops
         return r
 
-    async def _request(self, url: str, body_mode: BodyMode) -> FetchResult:
+    async def _request(self, url: str, body_mode: BodyMode, method: str = "GET") -> FetchResult:
         attempts = self.settings.backoff_attempts
         for attempt in range(attempts + 1):
-            r = await self._once(url, body_mode)
+            r = await self._once(url, body_mode, method)
             if r.status not in (429, 503) or detect_waf(r.status, r.headers, r.body):
                 return r
             if attempt == attempts:
@@ -151,7 +156,7 @@ class SiteFetcher:
                 await asyncio.sleep(wait)
         self._last_request = time.monotonic()
 
-    async def _once(self, url: str, body_mode: BodyMode) -> FetchResult:
+    async def _once(self, url: str, body_mode: BodyMode, method: str = "GET") -> FetchResult:
         await self._throttle()
         self.request_count += 1
         t0 = time.perf_counter()
@@ -159,14 +164,14 @@ class SiteFetcher:
             # httpx timeout'u islem basinadir; yavas damlayan yanitlar icin toplam sinir.
             async with (
                 asyncio.timeout(self.settings.request_timeout_s * 2),
-                self.client.stream("GET", url) as resp,
+                self.client.stream(method, url) as resp,
             ):
                 ttfb_ms = _ms(t0)
                 headers = {k.lower(): v for k, v in resp.headers.items()}
                 ctype = headers.get("content-type")
                 body = None
                 truncated = False
-                if body_mode == "always" or _is_html(ctype):
+                if method != "HEAD" and (body_mode == "always" or _is_html(ctype)):
                     cap = self.settings.max_body_bytes
                     buf = bytearray()
                     async for chunk in resp.aiter_bytes():

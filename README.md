@@ -23,20 +23,42 @@ py -3.12 -m venv .venv
 ## Kullanım
 
 ```powershell
-# Tek site
+# Tek site: tarar, kontrolleri çalıştırır, data\out\ altına HTML yazar
 .venv\Scripts\seestatus scan ornek-site.com.tr
 
 # Dosyadaki tüm siteler (her satırda bir site, # yorum)
 .venv\Scripts\seestatus batch examples\sites.txt
 
-# Son taramalar
+# Bir sitenin bulgu sayfasını tarayıcıda aç
+.venv\Scripts\seestatus show ornek-site.com.tr
+
+# Tüm siteler için genel bakış (data\out\index.html)
+.venv\Scripts\seestatus report --open
+
+# Onay bekleyen bulguların retry'larını koş (zamanı gelenler; --force hepsi)
+.venv\Scripts\seestatus recheck
+
+# Son taramalar ve JSON dışa aktarma
 .venv\Scripts\seestatus scans
+.venv\Scripts\seestatus export ornek-site.com.tr --out bulgular.json
 ```
 
-Seçenekler: `--max-pages 200`, `--delay-ms 1000`, `--db data\seestatus.db`.
+Seçenekler: `--max-pages 200`, `--delay-ms 1000`, `--db data\seestatus.db`, `--out data\out`,
+`--no-checks` (sadece tara).
 
-Sonuçlar `data/seestatus.db` (SQLite) içine yazılır. Klasör git'e girmez.
+Sonuçlar `data/seestatus.db` (SQLite) içine, HTML'ler `data/out/` altına yazılır. Klasör git'e girmez.
 Şema değişirse dosyayı silip yeniden oluşturmak yeterli; prototipte migration yok.
+
+### Bulgular nasıl işlenir
+
+- Her kontrol her taramada bir kontrol kaydı yazar (geçti / sorun / atlandı / hata).
+- Yanlış pozitif riski yüksek kontroller önce **onay bekliyor** durumunda başlar; `config/checks.yml`
+  içindeki `confirm_scans` kadar taramada görülünce panele düşer. Arada `recheck` ile hedefli tekrar
+  kontrol yapılır; düzelen aday elenir.
+- Panele düşen bulgular kovalara ayrılır: **Şimdi** (kritikler + en önemli işler, en fazla 8 iş),
+  **Sırada**, **Arşiv** (düşük öncelik), **Bilgi** (ajansın kontrolünde olmayan, örn. kırık dış link).
+- Taramada kaybolan bulgu "kendiliğinden düzeldi" olur; geri gelirse yeniden açılır.
+- WAF/bot koruması olan sitede hiçbir kontrol bulgu üretmez; site "taranamadı" olarak işaretlenir.
 
 ## Tarama kuralları
 

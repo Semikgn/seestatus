@@ -21,4 +21,12 @@ class CrawlSettings:
     backoff_max_s: float = 60.0
     # Bellek korumasi: kesfedilen URL kumesinin ust siniri.
     max_discovered: int = 10_000
+    # Ana sayfa ag hatasinda tekrar denemeden once bekleme
+    home_retry_delay_s: float = 5.0
+    # Detector istek butceleri (sayfa limitine dahil degil)
+    max_image_checks: int = 40
+    max_external_checks: int = 150
+    external_per_host: int = 5
+    external_per_host_delay_ms: int = 2000
+    external_timeout_s: float = 10.0
     user_agent: str = USER_AGENT

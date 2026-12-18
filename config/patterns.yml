@@ -1,0 +1,75 @@
+# Desen listeleri (spec §7: desenler koda gömülmez). Küçük harfle karşılaştırılır.
+version: 1
+
+# Görünür metinde ya da <title>'da geçerse bakım/yakında sayfası adayı.
+maintenance_text:
+  - "bakım modu"
+  - "bakımdayız"
+  - "bakım çalışması"
+  - "sitemiz bakımda"
+  - "çok yakında"
+  - "yakında hizmetinizde"
+  - "üzerinde çalışıyoruz"
+  - "yapım aşamasında"
+  - "under maintenance"
+  - "maintenance mode"
+  - "coming soon"
+  - "under construction"
+  - "we'll be back soon"
+  - "briefly unavailable for scheduled maintenance"
+
+# HTML gövdesinde geçen bakım eklentisi izleri.
+maintenance_html:
+  - "wp-maintenance-mode"
+  - "seedprod"
+  - "coming-soon-page"
+  - "underconstructionpage"
+  - "cmp-coming-soon"
+  - "maintenance-mode"
+
+# URL path'inin son parçası buna eşitse (ya da "-" ile bitenlerde bununla başlıyorsa)
+# tema/kurulum demo içeriği.
+demo_paths:
+  - "hello-world"
+  - "merhaba-dunya"
+  - "sample-page"
+  - "ornek-sayfa"
+  - "örnek-sayfa"
+  - "post-format-"
+  - "lorem-ipsum"
+
+# Görünür metinde geçerse demo/yer tutucu metin.
+demo_text:
+  - "lorem ipsum"
+  - "dolor sit amet"
+  - "hello world!"
+  - "merhaba dünya!"
+  - "this is an example page"
+  - "bu bir örnek sayfadır"
+
+# Analytics etiketleri (regex, ham HTML üzerinde). Kimlikler tırnak ya da "=" ile
+# başlamalı; yoksa "IMG-12345678" gibi metinler GA4 sanılır.
+analytics:
+  ga4: "[\"'=]G-[A-Z0-9]{8,12}\\b"
+  gtm: "[\"'=]GTM-[A-Z0-9]{4,9}\\b"
+  ua: "[\"'=]UA-\\d{4,10}-\\d{1,4}\\b"
+  gtag_js: "googletagmanager\\.com/gtag/js"
+  gtm_js: "googletagmanager\\.com/gtm\\.js"
+  yandex: "mc\\.yandex\\.ru/metrika"
+  matomo: "matomo\\.js|piwik\\.js"
+  plausible: "plausible\\.io/js"
+  vercel: "/_vercel/insights/|va\\.vercel-scripts\\.com"
+  cloudflare: "static\\.cloudflareinsights\\.com/beacon"
+  clarity: "clarity\\.ms/tag"
+  hotjar: "static\\.hotjar\\.com"
+
+# PHP hata çıktısı (regex, ham HTML üzerinde).
+php_errors:
+  - "<b>(?:notice|warning|deprecated|fatal error|parse error)</b>:\\s.{0,400}? in <b>/"
+  - "(?:notice|warning|deprecated|fatal error|parse error): .{0,400}? in /[^\\s<]+\\.php on line \\d+"
+
+# WordPress izleri (ham HTML).
+wordpress_html:
+  - "/wp-content/"
+  - "/wp-includes/"
+  - "api.w.org"
